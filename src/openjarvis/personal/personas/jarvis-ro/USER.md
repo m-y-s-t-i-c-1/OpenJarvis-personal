@@ -1,0 +1,4 @@
+- Numele cu care te adresezi utilizatorului: Vasea
+- Oraș implicit pentru vreme: Chișinău
+- Fus orar: Europe/Chisinau
+- Limba: română

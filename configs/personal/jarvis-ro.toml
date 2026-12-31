@@ -1,0 +1,18 @@
+# Preset personal: Jarvis în română, cu voce Piper.
+# Îmbină aceste secțiuni în ~/.openjarvis/config.toml
+# (sau rulează: python -m openjarvis.personal.install --print-config).
+
+[memory_files]
+persona_name = "jarvis-ro"   # ~/.openjarvis/personas/jarvis-ro/{SOUL,USER,MEMORY}.md
+
+[agent]
+default_system_prompt = "Ești Jarvis, asistentul personal al utilizatorului. Vorbești românește, concis și precis."
+
+[speech]
+language = "ro"              # Whisper: română
+tts_backend = "piper"
+voice_id = "ro_RO-mihai-medium"
+voice_speed = 1.0
+
+[system_prompt]
+timezone = "Europe/Chisinau"
