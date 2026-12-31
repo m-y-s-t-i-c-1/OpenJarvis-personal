@@ -58,4 +58,10 @@ for _name in _BUILTIN_TOOL_MODULES:
     except ImportError as _exc:
         logger.debug("Optional tool %s not loaded: %s", _name, _exc)
 
+# Personal tools (kept in a separate package to keep upstream merges clean).
+try:
+    importlib.import_module("openjarvis.personal.tools")
+except ImportError as _exc:
+    logger.debug("Personal tools not loaded: %s", _exc)
+
 __all__ = ["BaseTool", "ToolExecutor", "ToolSpec"]

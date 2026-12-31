@@ -113,6 +113,32 @@ async def test_stream_full_parses_tool_and_usage_chunks(respx_mock) -> None:
     engine.close()
 
 
+def test_generate_rotates_api_keys_on_auth_failure(respx_mock, monkeypatch) -> None:
+    monkeypatch.setenv("NVIDIA_API_KEY_CONVERSATION_1", "key-one")
+    monkeypatch.setenv("NVIDIA_API_KEY_CONVERSATION_2", "key-two")
+    route = respx_mock.post(_CHAT_URL).mock(
+        side_effect=[
+            httpx.Response(401, json={"detail": "unauthorized"}),
+            httpx.Response(
+                200,
+                json={
+                    "choices": [{"message": {"content": "Hello"}, "finish_reason": "stop"}],
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+                },
+            ),
+        ]
+    )
+    engine = NIMEngine(host=_HOST)
+
+    result = engine.generate(_message(), model="nim-model")
+
+    assert result["content"] == "Hello"
+    assert route.call_count == 2
+    assert route.calls[0].request.headers["Authorization"] == "Bearer key-one"
+    assert route.calls[1].request.headers["Authorization"] == "Bearer key-two"
+    engine.close()
+
+
 def test_generate_maps_connection_errors(respx_mock) -> None:
     respx_mock.post(_CHAT_URL).mock(side_effect=httpx.ConnectError("offline"))
     engine = NIMEngine(host=_HOST)

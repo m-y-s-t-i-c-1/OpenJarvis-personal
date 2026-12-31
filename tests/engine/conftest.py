@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 CLOUD_KEY_ENV_VARS = (
@@ -14,6 +16,7 @@ CLOUD_KEY_ENV_VARS = (
     "OPENAI_API_KEY",
     "OPENAI_CODEX_API_KEY",
     "OPENROUTER_API_KEY",
+    "NIM_API_KEY",
 )
 
 
@@ -22,3 +25,6 @@ def isolate_cloud_key_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
     """Clear all cloud provider API key env vars before each engine test."""
     for var in CLOUD_KEY_ENV_VARS:
         monkeypatch.delenv(var, raising=False)
+    for var in list(os.environ):
+        if var.startswith("NVIDIA_API_KEY"):
+            monkeypatch.delenv(var, raising=False)

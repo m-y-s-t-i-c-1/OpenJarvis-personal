@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 from collections.abc import AsyncIterator, Sequence
 from typing import Any, Dict, List
 
@@ -56,6 +57,20 @@ class NIMEngine(InferenceEngine):
         api_key = os.environ.get("NIM_API_KEY", "")
         self._api_key = api_key if api_key else None
 
+        self._api_keys: list[str] = []
+        if api_key:
+            self._api_keys.append(api_key)
+        for env_name in sorted(os.environ):
+            if env_name.startswith("NVIDIA_API_KEY"):
+                candidate = os.environ.get(env_name, "").strip()
+                if candidate and candidate not in self._api_keys:
+                    self._api_keys.append(candidate)
+
+        self._api_key_index = 0
+        self._api_key_lock = threading.Lock()
+
+        self._api_key = self._api_keys[0] if self._api_keys else None
+
         headers = {}
         if self._api_key:
             headers["Authorization"] = f"Bearer {self._api_key}"
@@ -67,11 +82,22 @@ class NIMEngine(InferenceEngine):
             headers=headers,
         )
 
-    def _get_headers(self) -> Dict[str, str]:
+    def _next_api_key(self) -> str | None:
+        """Return the next configured key, cycling across all NVIDIA keys."""
+        if not self._api_keys:
+            return None
+        with self._api_key_lock:
+            key = self._api_keys[self._api_key_index % len(self._api_keys)]
+            self._api_key_index += 1
+            self._api_key = key
+            return key
+
+    def _get_headers(self, api_key: str | None = None) -> Dict[str, str]:
         """Get headers for requests, including auth if configured."""
+        key = api_key if api_key is not None else self._api_key
         headers = {}
-        if self._api_key:
-            headers["Authorization"] = f"Bearer {self._api_key}"
+        if key:
+            headers["Authorization"] = f"Bearer {key}"
         return headers
 
     def generate(
@@ -95,8 +121,14 @@ class NIMEngine(InferenceEngine):
             payload["tool_choice"] = "auto"
         try:
             url = f"{self._api_prefix}/chat/completions"
-            resp = self._client.post(url, json=payload, headers=self._get_headers())
-            resp.raise_for_status()
+            attempts = len(self._api_keys) or 1
+            for attempt in range(attempts):
+                api_key = self._next_api_key() if self._api_keys else None
+                resp = self._client.post(url, json=payload, headers=self._get_headers(api_key))
+                if resp.status_code in (401, 429, 403) and attempt + 1 < attempts:
+                    continue
+                resp.raise_for_status()
+                break
         except (httpx.ConnectError, httpx.TimeoutException) as exc:
             raise EngineConnectionError(
                 f"NIM engine not reachable at {self._host}"
@@ -123,7 +155,11 @@ class NIMEngine(InferenceEngine):
         prompt_tokens = max(reported_prompt, estimated_prompt)
         completion_tokens = usage.get("completion_tokens", 0)
         result: Dict[str, Any] = {
-            "content": choice["message"].get("content") or "",
+            "content": (
+                choice["message"].get("content")
+                or choice["message"].get("reasoning_content")
+                or ""
+            ),
             "usage": {
                 "prompt_tokens": prompt_tokens,
                 "prompt_tokens_evaluated": reported_prompt or prompt_tokens,
@@ -166,10 +202,11 @@ class NIMEngine(InferenceEngine):
             payload["tool_choice"] = "auto"
         try:
             url = f"{self._api_prefix}/chat/completions"
+            api_key = self._next_api_key() if self._api_keys else None
             async with httpx.AsyncClient(
                 base_url=self._host,
                 timeout=self._timeout,
-                headers=self._get_headers(),
+                headers=self._get_headers(api_key),
             ) as client:
                 async with client.stream("POST", url, json=payload) as resp:
                     resp.raise_for_status()
