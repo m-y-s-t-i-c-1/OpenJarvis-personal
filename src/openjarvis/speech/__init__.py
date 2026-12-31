@@ -20,3 +20,9 @@ for _mod in ("cartesia_tts", "elevenlabs_tts", "kokoro_tts", "openai_tts"):
         importlib.import_module(f".{_mod}", __name__)
     except ImportError as _exc:
         logger.debug("Optional TTS backend %s not loaded: %s", _mod, _exc)
+
+# Personal TTS backends (e.g. Piper) live in a separate package.
+try:
+    importlib.import_module("openjarvis.personal.speech")
+except ImportError as _exc:
+    logger.debug("Personal speech backends not loaded: %s", _exc)
