@@ -13,7 +13,9 @@ from typing import Any
 
 from openjarvis.core.registry import ToolRegistry
 from openjarvis.core.types import ToolResult
-from openjarvis.tools._stubs import BaseTool, ToolSpec
+from openjarvis.personal.tools._base import SimpleTool as _SimpleTool
+from openjarvis.personal.tools._base import fail as _fail
+from openjarvis.personal.tools._base import ok as _ok
 
 try:  # optional dependency
     import psutil
@@ -35,14 +37,6 @@ _TRUE = {"da", "yes", "true", "1", "on", "mute"}
 _FALSE = {"nu", "no", "false", "0", "off", "unmute"}
 
 
-def _ok(name: str, text: str) -> ToolResult:
-    return ToolResult(tool_name=name, content=text, success=True)
-
-
-def _fail(name: str, text: str) -> ToolResult:
-    return ToolResult(tool_name=name, content=text, success=False)
-
-
 def _run(cmd: list[str], timeout: int = 5) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
 
@@ -55,28 +49,6 @@ def _clamp_percent(value: Any, minimum: int) -> int | None:
         return max(minimum, min(100, int(float(value))))
     except (TypeError, ValueError):
         return None
-
-
-class _SimpleTool(BaseTool):
-    """Small helper: a tool defined by a name, description and parameters."""
-
-    _name = ""
-    _description = ""
-    _parameters: dict[str, Any] = {"type": "object", "properties": {}}
-    _category = "system"
-    _capabilities: tuple[str, ...] = ()
-    _timeout = 10.0
-
-    @property
-    def spec(self) -> ToolSpec:
-        return ToolSpec(
-            name=self._name,
-            description=self._description,
-            parameters=self._parameters,
-            category=self._category,
-            required_capabilities=list(self._capabilities),
-            timeout_seconds=self._timeout,
-        )
 
 
 # --------------------------------------------------------------------------

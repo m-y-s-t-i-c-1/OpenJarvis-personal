@@ -7,7 +7,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-_PERSONAL_TOOL_MODULES = ("hardware",)
+_PERSONAL_TOOL_MODULES = ("hardware", "control_ecran")
 
 for _name in _PERSONAL_TOOL_MODULES:
     try:

@@ -57,6 +57,10 @@ GUARDS: dict[str, GuardSpec] = {
     "apply_patch": GuardSpec(
         blacklist=False, repo_of=lambda p: _existing_parent(str(p.get("path", ".")))
     ),
+    # Typed text is an attack vector (e.g. into a terminal): scan it. No
+    # checkpoint: these actions do not touch the repository.
+    "scrie_text": GuardSpec(checkpoint=False),
+    "apasa_tasta": GuardSpec(checkpoint=False),
     "git_commit": GuardSpec(
         blacklist=False, repo_of=lambda p: str(p.get("repo_path") or ".")
     ),
